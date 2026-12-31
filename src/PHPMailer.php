@@ -6044,7 +6044,9 @@ class PHPMailer
         }
         $recipients = $this->all_recipients;
         foreach ($this->RecipientsQueue as $params) {
-            $recipients[strtolower($params[1])] = true;
+            if (!$this->isQueuedAddressListed($params[1], $this->all_recipients)) {
+                $recipients[strtolower($params[1])] = true;
+            }
         }
 
         return $recipients;
@@ -6061,13 +6063,35 @@ class PHPMailer
      */
     protected function mergeQueuedAddresses(array $addresses, array $queue, $kind)
     {
+        if (!$queue) {
+            return $addresses;
+        }
+        $listed = [];
+        foreach ($addresses as $address) {
+            $listed[strtolower($address[0])] = true;
+        }
         foreach ($queue as $params) {
-            if ($params[0] === $kind) {
+            if ($params[0] === $kind && !$this->isQueuedAddressListed($params[1], $listed)) {
                 $addresses[] = [$params[1], $params[2]];
             }
         }
 
         return $addresses;
+    }
+
+    /**
+     * Check both the original and the Punycode form of a queued address.
+     *
+     * @param string $address
+     * @param array  $listed Lowercase addresses indexed by address
+     *
+     * @return bool
+     */
+    private function isQueuedAddressListed($address, array $listed)
+    {
+        return $listed && (
+            isset($listed[strtolower($address)]) || isset($listed[strtolower($this->punyencodeAddress($address))])
+        );
     }
 
     /**

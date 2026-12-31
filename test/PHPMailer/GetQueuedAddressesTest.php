@@ -83,4 +83,46 @@ final class GetQueuedAddressesTest extends TestCase
         // Reply-To is not a recipient.
         self::assertSame([], $this->Mail->getAllRecipientAddresses(true));
     }
+
+    /**
+     * @covers \PHPMailer\PHPMailer\PHPMailer::mergeQueuedAddresses
+     * @covers \PHPMailer\PHPMailer\PHPMailer::isQueuedAddressListed
+     * @covers \PHPMailer\PHPMailer\PHPMailer::getAllRecipientAddresses
+     * @requires extension mbstring
+     * @requires function idn_to_ascii
+     */
+    public function testProcessedAddressesAreNotListedTwice()
+    {
+        $this->Mail->CharSet = PHPMailer::CHARSET_UTF8;
+        $this->Mail->Body = 'Test';
+        $this->Mail->addAddress('user@bücher.de');
+        $this->Mail->addReplyTo('user@bücher.de');
+        self::assertTrue($this->Mail->preSend());
+
+        self::assertFalse($this->Mail->addAddress('user@bücher.de'));
+        $expected = [['user@xn--bcher-kva.de', '']];
+        self::assertSame($expected, $this->Mail->getToAddresses(true));
+        self::assertSame($expected, $this->Mail->getReplyToAddresses(true));
+        self::assertSame(['user@xn--bcher-kva.de' => true], $this->Mail->getAllRecipientAddresses(true));
+
+        $this->Mail->addCC('new@bücher.de');
+        self::assertSame([['new@bücher.de', '']], $this->Mail->getCcAddresses(true));
+    }
+
+    /**
+     * @covers \PHPMailer\PHPMailer\PHPMailer::mergeQueuedAddresses
+     * @covers \PHPMailer\PHPMailer\PHPMailer::isQueuedAddressListed
+     * @covers \PHPMailer\PHPMailer\PHPMailer::getAllRecipientAddresses
+     * @requires extension mbstring
+     * @requires function idn_to_ascii
+     */
+    public function testSmtpUtf8RecipientIsNotListedTwice()
+    {
+        $this->Mail->CharSet = PHPMailer::CHARSET_UTF8;
+        $this->Mail->Body = 'Test';
+        $this->Mail->addAddress('öz@bücher.de');
+        self::assertTrue($this->Mail->preSend());
+
+        self::assertSame([['öz@bücher.de', '']], $this->Mail->getToAddresses(true));
+    }
 }
